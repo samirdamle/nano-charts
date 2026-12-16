@@ -108,6 +108,7 @@ svg-level class):
 | `block`        | pictogram blocks                                    | `nc-block nc-block-3`      |
 | `cell`         | heatmap cells                                       | `nc-cell nc-cell-5`        |
 | `connector`    | bar waterfall links, pictogram gap lines            | `nc-connector nc-connector-0` |
+| `wick`         | bar candlestick wicks                               | `nc-wick nc-wick-0`        |
 | `track`        | bar/donut/gauge background tracks                   | `nc-track`                 |
 | `gridline`     | axis gridlines                                      | `nc-gridline nc-gridline-0`|
 | `axis`         | axis lines                                          | `nc-axis nc-axis-x`        |
@@ -397,7 +398,7 @@ when the caller passed one) → algorithmic categorical palette. The palette is
 positional — a pure function of `(seriesIndex, seriesCount)` — so colors can
 shift if the series count changes.
 
-### `bar(data, options?)` — magnitude bars: simple, stacked, grouped, or waterfall
+### `bar(data, options?)` — magnitude bars: simple, stacked, grouped, waterfall, or candlestick
 
 ```ts
 bar([4, 9, 2]); // simple bars
@@ -408,6 +409,13 @@ bar([
 ]); // stacked: one inner array per column
 bar(data, { horizontal: true }); // horizontal orientation
 bar([120, -45, 60], { mode: 'waterfall', upColor: 'green', downColor: 'red' }); // cumulative steps
+bar(
+  [
+    [100, 104, 99, 103], // [open, high, low, close]
+    [103, 105, 98, 99],
+  ],
+  { mode: 'candlestick', upColor: 'green', downColor: 'red' },
+); // OHLC candles
 ```
 
 Each column is a number, an object point (`{ value, label?, id?, color? }`), a
@@ -419,10 +427,11 @@ Stacked segments fall back to the categorical palette when no color is given.
 | `gap`                    | `number`                        | `0.2`                  | Fraction of the slot left empty between columns |
 | `radius`                 | `number`                        | —                      | Corner radius (`rx`) on bars                    |
 | `horizontal`             | `boolean`                       | `false`                | Draw bars left-to-right instead of bottom-up    |
-| `mode`                   | `'stacked' \| 'grouped' \| 'waterfall'` | `'stacked'`    | Segment layout: piled, side-by-side, or cumulative |
+| `mode`                   | `'stacked' \| 'grouped' \| 'waterfall' \| 'candlestick'` | `'stacked'` | Segment layout: piled, side-by-side, cumulative, or OHLC candles |
 | `track`                  | `boolean \| BarTrackOptions`    | —                      | Background track behind each bar spanning the full value domain |
-| `upColor`                | `string`                        | chart `color`          | Waterfall: column color for positive deltas     |
-| `downColor`              | `string`                        | chart `color`          | Waterfall: column color for negative deltas     |
+| `upColor`                | `string`                        | chart `color`          | Waterfall/candlestick: color for positive (and flat) deltas |
+| `downColor`              | `string`                        | chart `color`          | Waterfall/candlestick: color for negative deltas |
+| `ohlc`                   | `(row, i) => [o, h, l, c]`      | —                      | Candlestick: reads open/high/low/close from a custom row |
 | `total`                  | `boolean`                       | `false`                | Waterfall: append a total column (0 → grand total) |
 | `totalColor`             | `string`                        | chart `color`          | Waterfall: color of the total column            |
 | `connectors`             | `boolean`                       | `true`                 | Waterfall: solid connectors between columns     |
@@ -446,6 +455,17 @@ the grand total, and `connectors` (default `true`) draws thin solid lines at
 the level where each column ends and the next begins, spanning the full width
 of both columns; `connectorColor` sets their color (default: the chart color).
 Works horizontally too.
+
+`mode: 'candlestick'` reads each column as `[open, high, low, close]`, an
+`{ open, high, low, close, id?, label?, color? }` object, or a custom row
+through the `ohlc` accessor. The bar floats from open to close (a 1px minimum,
+so a doji stays visible) and a 1px wick (`nc-wick nc-wick-{i}`) runs from low
+to high through the bar center, behind the body. The value domain spans the
+lowest low to the highest high — zero is not forced in. Bodies and wicks take
+`upColor` when close ≥ open and `downColor` otherwise (an explicit `color`
+wins). A point's `value` is the change (close − open) and its default `label`
+is `O… H… L… C…`. High and low widen to cover the body; a non-finite price
+becomes 0. Track, total and connectors do not apply. Works horizontally too.
 
 ### `winLoss(data, options?)` — direction / sign
 
@@ -830,7 +850,7 @@ plots match the rendered scene with axes shown.)
 | ----- | ---- | ----- |
 | `kind` | `'bar'` | |
 | `frame` | `PlotFrame` | Domains follow the rendered axes (horizontal swaps value/category) |
-| `bars` | `{ x, y, width, height, value, from?, index, seriesIndex?, color }[]` | One entry per rendered sub-bar; `from` is present on waterfall entries only — the segment's start value, `value` being the end. Track rects and waterfall connectors are decorative and excluded |
+| `bars` | `{ x, y, width, height, value, from?, low?, high?, index, seriesIndex?, color }[]` | One entry per rendered sub-bar; `from` is present on waterfall and candlestick entries only — the start value (a candle's open), `value` being the change; `low` and `high` are present on candlestick entries only — the wick's prices. Track rects and waterfall connectors are decorative and excluded |
 
 #### `donut` — `DonutPlots`
 

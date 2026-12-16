@@ -40,7 +40,7 @@ requires reverse-mapping coordinates — the DOM node names its own point index.
 | `line`      | Trend sparkline — straight segments or smooth spline (`mode`)      |
 | `lines`     | Multi-series line overlay (core only)                             |
 | `area`      | Filled trend                                                      |
-| `bar`       | Magnitude bars — simple, stacked, grouped, or waterfall            |
+| `bar`       | Magnitude bars — simple, stacked, grouped, waterfall, or candlestick |
 | `donut`     | Proportion — full or partial dial, segment gaps                   |
 | `gauge`     | Dial gauge with arc/needle modes, zones, center label             |
 | `scatter`   | 2D relationship — per-point colors for multi-series clouds        |
