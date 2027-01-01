@@ -4,7 +4,7 @@ A monorepo for **tiny SVG charts** — sparklines, micro bars, donuts, bullets, 
 and heatmaps — the kind you repeat hundreds of times across table cells and metric
 cards.
 
-- **16.8 kB** gzipped for all 12 charts — zero runtime dependencies, pure JS + SVG.
+- **17.1 kB** gzipped for all 12 charts — zero runtime dependencies, pure JS + SVG.
 - Framework-agnostic core (`data → Scene`) + a `toSVG` serializer; SSR-safe and deterministic.
 - Plots: pass `plots: true` to any chart and read its geometry back as data — see [Plots](docs/API.md#plots--geometry-in-data-form).
 - Hover and click events, accessible by default, themeable via `currentColor` and CSS variables.
@@ -88,15 +88,15 @@ Built for pages that render _hundreds_ of tiny charts, where per-chart byte
 cost dominates. Zero runtime dependencies in core; React is a peer dependency
 of the React package. Import one chart per subpath and ship only what you use.
 Budgets are enforced in CI (`pnpm size`); all figures minified + gzip,
-measured 2026-11-16:
+measured 2026-12-31:
 
 | Entry                                        | Budget  | Measured    |
 | -------------------------------------------- | ------- | ----------- |
 | Core — `line` standalone                     | 5.5 kB  | **5.14 kB** |
 | Core — `toSVG` standalone                    | 1.25 kB | **1.05 kB** |
-| Core — full barrel (all 12 charts + `toSVG`) | 18 kB | **16.82 kB** |
+| Core — full barrel (all 12 charts + `toSVG`) | 18 kB | **17.14 kB** |
 | React — `LineNanoChart` standalone            | 6.5 kB  | **6.22 kB** |
-| React — full barrel                          | 18 kB | **17.15 kB** |
+| React — full barrel                          | 18 kB | **17.48 kB** |
 
 See [docs/API.md](docs/API.md#bundle-size) for per-chart sizes.
 
@@ -114,21 +114,33 @@ pnpm dev:demo   # builds core and serves demo/ locally with live reload
 
 ## Releasing
 
-Versioning and publishing to npm go through [Changesets](https://github.com/changesets/changesets):
+Versioning goes through [Changesets](https://github.com/changesets/changesets).
+You record what changed, and Changesets turns that into version bumps and
+changelog entries:
 
 ```sh
 pnpm changeset          # record an intent-to-release for the packages you changed
 pnpm version-packages   # apply changesets: bump versions, update changelogs
-pnpm release            # lint + typecheck + test + build + size, then `changeset publish`
+pnpm release            # run the full gate, then publish both packages
 ```
 
-In practice this is automated: merging a changeset to `develop` makes the
-[Release workflow](.github/workflows/release.yml) open a "Version Packages" PR, and merging
-that PR publishes to npm. `pnpm release` above is the same gate run locally, for a manual
-publish. Each package also runs the same checks (plus a build-output integrity check) as an
-npm `prepublishOnly` hook, so a stray `npm publish` inside a package directory can't skip them.
-Publishes are signed with [npm provenance](https://docs.npmjs.com/generating-provenance-statements)
-when run from CI.
+In practice this is automated. Merging a changeset to `develop` makes the
+[Release workflow](.github/workflows/release.yml) open a "Version Packages" PR,
+and merging that PR publishes to npm from CI, signed with
+[npm provenance](https://docs.npmjs.com/generating-provenance-statements).
+
+`pnpm release` is the manual path, for publishing from your own machine. It
+runs the same gate first: lint, typecheck, test, build, size, publint. Then
+[scripts/release.mjs](scripts/release.mjs) packs each package with pnpm, which
+rewrites workspace dependencies into real version numbers, and publishes the
+tarball with the npm CLI. That split matters. During the 0.9.0 release,
+`pnpm publish` answered 404 Not Found for the existing core package, while the
+npm CLI published the same package fine minutes later. So pnpm does the
+packing and npm does the publishing. Local publishes also pass
+`--no-provenance`, because provenance is a signed record of where a package
+was built and only CI can produce one. A package whose version is already on
+npm gets skipped, so re-running after a partial failure is safe. Try
+`node scripts/release.mjs --dry-run` to see the exact commands first.
 
 ## License
 

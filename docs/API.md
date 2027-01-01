@@ -981,36 +981,36 @@ package. Import one chart per subpath to ship only what you use — the bundler
 tree-shakes the rest. Size budgets are enforced in CI (`pnpm size`, via
 size-limit); all figures below are minified + gzip.
 
-**Enforced budgets (measured 2026-11-16):**
+**Enforced budgets (measured 2026-12-31):**
 
 | Entry                                                    | Budget  | Measured    |
 | -------------------------------------------------------- | ------- | ----------- |
 | `@samirdamle/nano-charts` — `line` standalone            | 5.5 kB  | **5.14 kB** |
 | `@samirdamle/nano-charts` — `toSVG` standalone           | 1.25 kB | **1.05 kB** |
-| `@samirdamle/nano-charts` — full barrel                  | 18 kB | **16.82 kB** |
+| `@samirdamle/nano-charts` — full barrel                  | 18 kB | **17.14 kB** |
 | `@samirdamle/nano-charts-react` — `LineNanoChart` standalone | 6.5 kB  | **6.22 kB** |
-| `@samirdamle/nano-charts-react` — full barrel            | 18 kB | **17.15 kB** |
+| `@samirdamle/nano-charts-react` — full barrel            | 18 kB | **17.48 kB** |
 
 **One chart + `toSVG` (the realistic per-chart cost):**
 
 | Chart      | Size    |
 | ---------- | ------- |
-| `line`     | 6.08 kB |
-| `area`     | 5.83 kB |
-| `lines`    | 6.07 kB |
-| `bar`      | 7.15 kB |
-| `win-loss` | 3.02 kB |
-| `bullet`   | 2.63 kB |
-| `donut`    | 4.17 kB |
-| `gauge`    | 3.22 kB |
-| `scatter`  | 5.43 kB |
-| `heatmap`  | 5.26 kB |
-| `radar`    | 3.76 kB |
-| `pictogram`| 4.96 kB |
+| `line`     | 6.12 kB |
+| `area`     | 5.87 kB |
+| `lines`    | 6.10 kB |
+| `bar`      | 7.50 kB |
+| `win-loss` | 3.07 kB |
+| `bullet`   | 2.68 kB |
+| `donut`    | 4.21 kB |
+| `gauge`    | 3.27 kB |
+| `scatter`  | 5.49 kB |
+| `heatmap`  | 5.31 kB |
+| `radar`    | 3.81 kB |
+| `pictogram`| 5.00 kB |
 
 Positioning: nano-charts is built for the case where a page renders _hundreds_
 of tiny charts — table cells, metric cards, dashboards of sparklines — where
 per-chart byte cost dominates. A single chart plus its renderer stays around
-2.6–7.1 kB; the whole core library (all twelve charts plus `toSVG`) is 16.8 kB gzipped,
+2.7–7.5 kB; the whole core library (all twelve charts plus `toSVG`) is 17.1 kB gzipped,
 roughly the cost of one small image. The budgets above are hard CI gates, so the
 library can't silently grow past them.
