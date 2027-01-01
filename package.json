@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "pnpm -r run build",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r run test && node --test scripts/release.test.mjs",
     "typecheck": "pnpm -r run typecheck",
     "lint": "pnpm -r run lint",
     "format": "prettier --write .",
@@ -17,7 +17,7 @@
     "dev:demo": "node scripts/build-demo.mjs && vite demo",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run size && pnpm -r run publint && changeset publish"
+    "release": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run size && pnpm -r run publint && node scripts/release.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.7",
