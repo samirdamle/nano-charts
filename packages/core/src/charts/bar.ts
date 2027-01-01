@@ -13,6 +13,7 @@ import { markClass } from '../core/css-classes';
 import { extent, linearScale, round, round3 } from '../core/geometry';
 import {
   normalizeSeries,
+  toFiniteNumber,
   type SeriesAccessors,
   type SeriesColorAccessor,
   type SeriesInput,
@@ -61,8 +62,24 @@ export interface BarTrackOptions {
 /** How multi-segment columns are laid out: `'stacked'` (default) piles
  * segments end to end into one bar per column; `'grouped'` places them
  * side by side as one bar per segment; `'waterfall'` draws one cumulative
- * bar per column, each starting where the previous one ended. */
-export type BarMode = 'stacked' | 'grouped' | 'waterfall';
+ * bar per column, each starting where the previous one ended;
+ * `'candlestick'` reads each column as open/high/low/close and draws a
+ * bar from open to close with a wick from low to high. */
+export type BarMode = 'stacked' | 'grouped' | 'waterfall' | 'candlestick';
+
+/** One candlestick column: `[open, high, low, close]`. */
+export type CandleTuple = [open: number, high: number, low: number, close: number];
+
+/** One candlestick column as an object. */
+export interface CandleDatum {
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  id?: string | number;
+  label?: string;
+  color?: string;
+}
 
 export interface BarOptions<T = number>
   extends BaseOptions,
@@ -78,12 +95,16 @@ export interface BarOptions<T = number>
   /** Background track behind each bar spanning the full value domain.
    * `true` enables it with defaults; an object tunes it. */
   track?: boolean | BarTrackOptions;
-  /** Column color for positive deltas in waterfall mode. Defaults to the
-   * chart's `color`. */
+  /** Column color for positive deltas in waterfall mode, and for candles
+   * that close at or above their open. Defaults to the chart's `color`. */
   upColor?: string;
-  /** Column color for negative deltas in waterfall mode. Defaults to the
-   * chart's `color`. */
+  /** Column color for negative deltas in waterfall mode, and for candles
+   * that close below their open. Defaults to the chart's `color`. */
   downColor?: string;
+  /** Candlestick mode: reads `[open, high, low, close]` from a row. Without
+   * it a column is a `[o, h, l, c]` tuple or an `{ open, high, low, close }`
+   * object (with optional `id`, `label`, `color`). */
+  ohlc?: (row: T, index: number) => CandleTuple;
   /** Append a final total column spanning 0 to the cumulative sum
    * (waterfall mode only). Defaults to `false`. */
   total?: boolean;
@@ -125,6 +146,7 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
   const mode = options.mode ?? 'stacked';
   const grouped = mode === 'grouped';
   const waterfall = mode === 'waterfall';
+  const candle = mode === 'candlestick';
   const accessors = options.value
     ? {
         value: options.value,
@@ -139,6 +161,34 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
     const segs = (Array.isArray(d) ? d : [d]) as SeriesInput<T>;
     return normalizeSeries(segs, accessors).map((s) => ({ ...s, index: col }));
   });
+
+  // Candlestick: one floating step per column, open -> close (the value is
+  // the change), plus the [low, high] wick. High and low widen to cover
+  // the body; a non-finite price becomes 0 (the clamp policy).
+  const wicks: [number, number][] = [];
+  const opens: number[] = [];
+  if (candle) {
+    columns = data.map((row, col) => {
+      const d = (row ?? {}) as Partial<CandleDatum>;
+      const raw = options.ohlc
+        ? options.ohlc(row as T, col)
+        : Array.isArray(row)
+          ? row
+          : [d.open, d.high, d.low, d.close];
+      const [o, h, l, c] = (raw as unknown[]).map(toFiniteNumber) as CandleTuple;
+      opens.push(o);
+      wicks.push([Math.min(l, o, c), Math.max(h, o, c)]);
+      return [
+        {
+          id: d.id ?? col,
+          label: d.label ?? `O ${o} H ${wicks[col]![1]} L ${wicks[col]![0]} C ${c}`,
+          value: c - o,
+          index: col,
+          ...(d.color !== undefined ? { color: d.color } : {}),
+        },
+      ];
+    });
+  }
 
   const totals = columns.map((segs) => segs.reduce((sum, s) => sum + s.value, 0));
   const grandTotal = totals.reduce((sum, t) => sum + t, 0);
@@ -177,7 +227,7 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
 
   // Running bases for waterfall columns: each bar starts where the previous
   // one ended. The total column always starts at 0.
-  const bases: number[] = [];
+  const bases: number[] = candle ? opens : [];
   if (waterfall) {
     let run = 0;
     columns.forEach((_segs, col) => {
@@ -197,12 +247,14 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
   // grouped, per column otherwise.
   const domainValues = grouped
     ? columns.flatMap((segs) => segs.map((s) => s.value))
-    : waterfall
-      ? [...bases, grandTotal]
-      : totals;
+    : candle
+      ? wicks.flat()
+      : waterfall
+        ? [...bases, grandTotal]
+        : totals;
   const flat: Datum[] = grouped
     ? columns.flatMap((segs, col) => segs.map((s) => ({ ...s, index: col })))
-    : waterfall
+    : waterfall || candle
       ? columns.map((segs, col) => ({ ...segs[0]!, index: col }))
       : columns.map((_segs, col) => ({
           id: col,
@@ -226,7 +278,10 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
   const track = options.track === true ? {} : options.track || undefined;
   // An explicit track max larger than the data extends the domain so the
   // track genuinely represents 100% instead of being squashed to the data max.
-  const domain: [number, number] = [Math.min(0, minT), Math.max(0, maxT, track?.max ?? -Infinity)];
+  // Candles float on the price range; every other mode keeps zero in view.
+  const domain: [number, number] = candle
+    ? [minT, maxT]
+    : [Math.min(0, minT), Math.max(0, maxT, track?.max ?? -Infinity)];
   const layoutFor = (padding: ResolvedPadding) =>
     seriesLayout(columns.length, domain, { width, height, padding });
 
@@ -271,7 +326,8 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
     // Waterfall connectors are 1px lines that can sit exactly on the plot
     // edge (a cumulative level at the domain max), so they claim half
     // their stroke; bare bars need no clearance.
-    mode === 'waterfall' && options.connectors !== false && columns.length > 1 ? 0.5 : 0,
+    // Candle wicks can touch the plot edge too (the highest high).
+    (waterfall && options.connectors !== false && columns.length > 1) || candle ? 0.5 : 0,
     width,
     height,
     (p) => {
@@ -345,6 +401,30 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
     });
   }
 
+  const floating = waterfall || candle;
+  // Waterfall steps and candles are colored by the sign of their delta
+  // (up/down, defaulting to the chart color); an explicit color still wins.
+  const stepColor = (seg: Datum) =>
+    seg.color ?? (seg.value >= 0 ? (options.upColor ?? color) : (options.downColor ?? color));
+
+  // Candle wicks: one 1px line per column from low to high, through the
+  // bar center, drawn before the bodies so a body covers its wick.
+  wicks.forEach(([lo, hi], col) => {
+    const c = round(catScale(col));
+    const a = round(valueScale(lo));
+    const b = round(valueScale(hi));
+    marks.push({
+      type: 'line',
+      class: markClass('wick', col),
+      x1: horizontal ? a : c,
+      y1: horizontal ? c : a,
+      x2: horizontal ? b : c,
+      y2: horizontal ? c : b,
+      stroke: stepColor(columns[col]![0]!),
+      strokeWidth: 1,
+    });
+  });
+
   columns.forEach((segs, col) => {
     const slotPos = round(slot.x(col));
     const lead = leadOf(segs.length);
@@ -356,12 +436,14 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
       // running base tracked across columns. Either way the segment spans
       // the two mapped scale outputs — take min/max rather than assuming
       // value >= 0 (else length goes negative).
-      const startValue = grouped ? 0 : waterfall ? (bases[col] ?? 0) : cursor;
+      const startValue = grouped ? 0 : floating ? (bases[col] ?? 0) : cursor;
       const vStart = valueScale(startValue);
       const vEnd = valueScale(startValue + seg.value);
-      const posRaw = Math.min(vStart, vEnd);
+      // A candle body is at least 1px, centered, so a doji stays visible.
+      const grow = candle ? Math.max(0, 1 - Math.abs(vEnd - vStart)) / 2 : 0;
+      const posRaw = Math.min(vStart, vEnd) - grow;
       const pos = round(posRaw);
-      const len = round(Math.max(vStart, vEnd) - posRaw);
+      const len = round(Math.max(vStart, vEnd) + grow - posRaw);
       if (!grouped) cursor += seg.value;
 
       const barPos = subSlot ? round(slotPos + subSlot.x(lead + row)) : slotPos;
@@ -372,11 +454,8 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
       const h = horizontal ? bw : len;
 
       const explicitColor = seg.color;
-      // Waterfall steps are colored by the sign of their delta (up/down,
-      // defaulting to the chart color); an explicit per-datum color still wins.
-      const segmentColor = waterfall
-        ? (explicitColor ??
-          (seg.value >= 0 ? (options.upColor ?? color) : (options.downColor ?? color)))
+      const segmentColor = floating
+        ? stepColor(seg)
         : resolveSegmentColor({
             explicit: explicitColor,
             uniform: color,
@@ -417,7 +496,7 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
         // stay exact.
         const rawBarPos = subSlot ? slot.x(col) + subSlot.x(lead + row) : slot.x(col);
         const rawBw = subSlot ? subSlot.barWidth : slot.barWidth;
-        const rawLen = Math.max(vStart, vEnd) - posRaw;
+        const rawLen = Math.max(vStart, vEnd) + grow - posRaw;
         plotsBars.push({
           x: round3(horizontal ? posRaw : rawBarPos),
           y: round3(horizontal ? rawBarPos : posRaw),
@@ -425,7 +504,8 @@ export function bar<T = number>(data: BarInput<T>, options: BarOptions<T> = {}):
           height: round3(horizontal ? rawBw : rawLen),
           value: seg.value,
           // Waterfall bars float: the start value is part of the geometry.
-          ...(waterfall ? { from: startValue } : {}),
+          ...(floating ? { from: startValue } : {}),
+          ...(candle ? { low: wicks[col]![0], high: wicks[col]![1] } : {}),
           index: col,
           seriesIndex: row,
           color: segmentColor,
