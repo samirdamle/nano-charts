@@ -4,7 +4,7 @@ Extremely lightweight, zero-dependency TypeScript library for **tiny SVG charts*
 sparklines, micro bars, donuts, bullets, scatter, and heatmaps — the kind you repeat
 hundreds of times across table cells and metric cards.
 
-- **16.8 kB** gzipped for all 12 charts — zero runtime dependencies, pure JS + SVG.
+- **17.1 kB** gzipped for all 12 charts — zero runtime dependencies, pure JS + SVG.
 - Framework-agnostic **scene model** core (`data → Scene`) + a `toSVG` serializer.
 - SSR-safe & deterministic. Inherits text color via `currentColor`. Accessible by default.
 - Hover and click events; customizable and theme-able.
@@ -50,7 +50,7 @@ bundle-size positioning.
 | `line` | trend — straight or smooth spline | `number[]`, `{id,label,value}[]`, or accessors |
 | `lines` | multi-series trend overlay | `LineSeries[]` — each series is `{ data, name?, color?, strokeWidth?, strokeDasharray?, strokeLinecap?, dot?, dotRadius? }` |
 | `area` | filled trend | same shapes as `line` |
-| `bar` | magnitude — simple, stacked, grouped, or waterfall | series, or nested arrays for stacks/groups |
+| `bar` | magnitude — simple, stacked, grouped, waterfall, or candlestick (OHLC) | series, nested arrays for stacks/groups, or OHLC tuples |
 | `donut` | proportion — full or partial dial | `{ value, max }` (gauge) or segments |
 | `gauge` | dial gauge — arc/needle, zones | `{ value, max }` |
 | `scatter` | 2D relationship — per-point colors | `[x,y][]`, `{x,y}[]` (+ `color`), or accessors |

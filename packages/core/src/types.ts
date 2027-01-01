@@ -214,8 +214,9 @@ export interface ScatterPlots {
 }
 
 /** One bar: its rect in pixels, its value, and the series it belongs to.
- * `from` is present for waterfall segments only: the segment's start value
- * (its `value` is the end). */
+ * `from` is present for waterfall and candlestick bars only: the start
+ * value (a candle's open; `value` is the change to the close). `low` and
+ * `high` are present for candlestick bars only: the wick's prices. */
 export interface BarPlotsBar {
   readonly x: number;
   readonly y: number;
@@ -223,6 +224,8 @@ export interface BarPlotsBar {
   readonly height: number;
   readonly value: number;
   readonly from?: number;
+  readonly low?: number;
+  readonly high?: number;
   readonly index: number;
   readonly seriesIndex?: number;
   readonly color: string;

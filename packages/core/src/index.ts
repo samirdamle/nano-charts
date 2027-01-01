@@ -1,7 +1,7 @@
 export { line, type LineOptions } from './charts/line';
 export { lines, type LineSeries, type LinesOptions } from './charts/lines';
 export { area, type AreaOptions } from './charts/area';
-export { bar, type BarOptions, type BarInput } from './charts/bar';
+export { bar, type BarOptions, type BarInput, type BarMode, type CandleTuple, type CandleDatum } from './charts/bar';
 export { winLoss, type WinLossOptions } from './charts/win-loss';
 export { bullet, type BulletData, type BulletOptions } from './charts/bullet';
 export { donut, type DonutOptions, type DonutGauge, type DonutInput } from './charts/donut';

@@ -77,3 +77,23 @@ describe('BarNanoChart mode', () => {
     expect(connectors).toHaveLength(scene.marks.filter((m) => m.type === 'path').length);
   });
 });
+
+describe('BarNanoChart candlestick mode', () => {
+  it('renders wicks and bodies matching core bar(), with OHLC hover labels', () => {
+    const data: [number, number, number, number][] = [
+      [1, 4, 0, 3],
+      [3, 3, 1, 2],
+    ];
+    const onPointHover = vi.fn();
+    const { container } = render(
+      <BarNanoChart data={data} mode="candlestick" onPointHover={onPointHover} />,
+    );
+    expect(container.querySelectorAll('svg > line.nc-wick')).toHaveLength(2);
+    expect(container.querySelectorAll('svg > rect.nc-bar')).toHaveLength(2);
+    const hits = container.querySelectorAll('[fill="transparent"]');
+    fireEvent.mouseEnter(hits[1]!);
+    expect(onPointHover).toHaveBeenCalledWith(
+      expect.objectContaining({ index: 1, value: -1, label: 'O 3 H 3 L 1 C 2' }),
+    );
+  });
+});

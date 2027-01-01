@@ -38,7 +38,8 @@ export type MarkKind =
   | 'range'
   | 'target'
   | 'spoke'
-  | 'ring';
+  | 'ring'
+  | 'wick';
 
 /**
  * Compose the generated class string for a mark: the kind class, then
